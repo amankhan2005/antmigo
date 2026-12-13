@@ -82,3 +82,47 @@ export const TOKENS = Object.freeze({
   REFRESH_TTL_DAYS: 30,
   PHONE_VERIFY_TTL_SECONDS: 10 * 60,
 });
+
+/** ID documents a helper may upload. Which ones are accepted is set by ALLOWED_ID_TYPES on the server. */
+export const ID_TYPES = Object.freeze({
+  MASKED_AADHAAR: 'masked_aadhaar',
+  VOTER_ID: 'voter_id',
+  DRIVING_LICENCE: 'driving_licence',
+});
+export const ID_TYPE_VALUES = Object.freeze(Object.values(ID_TYPES));
+
+/** Files in a helper application. `id_back` is optional (the masked Aadhaar has both sides on one page). */
+export const DOCUMENT_KINDS = Object.freeze({
+  SELFIE: 'selfie',
+  ID_FRONT: 'id_front',
+  ID_BACK: 'id_back',
+});
+export const DOCUMENT_KIND_VALUES = Object.freeze(Object.values(DOCUMENT_KINDS));
+export const REQUIRED_DOCUMENT_KINDS = Object.freeze([DOCUMENT_KINDS.SELFIE, DOCUMENT_KINDS.ID_FRONT]);
+
+export const UPLOADS = Object.freeze({
+  MAX_BYTES: 5 * 1024 * 1024,
+  IMAGE_TYPES: Object.freeze(['image/jpeg', 'image/png', 'image/webp']),
+  PDF_TYPE: 'application/pdf',
+});
+
+/**
+ * File types accepted for one document. The masked Aadhaar from myAadhaar is a password-protected PDF,
+ * so for that ID type we take only a screenshot or photo.
+ *
+ * @param {string} kind     One of DOCUMENT_KINDS.
+ * @param {string} [idType] One of ID_TYPES (for ID documents).
+ * @returns {readonly string[]}
+ */
+export function allowedContentTypes(kind, idType) {
+  if (kind === DOCUMENT_KINDS.SELFIE || idType === ID_TYPES.MASKED_AADHAAR) return UPLOADS.IMAGE_TYPES;
+  return [...UPLOADS.IMAGE_TYPES, UPLOADS.PDF_TYPE];
+}
+
+/** Where a helper is in sign-up, derived from verificationStatus and appliedAt. */
+export const APPLICATION_STAGE = Object.freeze({
+  NOT_APPLIED: 'not_applied',
+  UNDER_REVIEW: 'under_review',
+  VERIFIED: 'verified',
+  REJECTED: 'rejected',
+});

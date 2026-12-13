@@ -7,7 +7,9 @@
     ".": "./src/index.js",
     "./billing": "./src/billing.js",
     "./constants": "./src/constants.js",
-    "./schemas/auth": "./src/schemas/auth.js"
+    "./schemas/auth": "./src/schemas/auth.js",
+    "./schemas/helper": "./src/schemas/helper.js",
+    "./copy/helperOnboarding": "./src/copy/helperOnboarding.js"
   },
   "scripts": {
     "test": "vitest run"
