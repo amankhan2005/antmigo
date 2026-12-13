@@ -19,6 +19,9 @@ describe('hash helpers', () => {
     expect(safeEqualHex(a, 'abcd')).toBe(false);
     expect(safeEqualHex(a, null)).toBe(false);
     expect(safeEqualHex('', '')).toBe(false);
+    expect(safeEqualHex(`${a}x`, a)).toBe(false);
+    expect(safeEqualHex(`${a}0`, a)).toBe(false);
+    expect(safeEqualHex(a.toUpperCase(), a)).toBe(false);
   });
 
   it('makes random codes and tokens of the right shape', () => {
@@ -51,6 +54,31 @@ describe('config', () => {
     const run = () => loadConfig({ ...TEST_ENV, NODE_ENV: 'production', SMS_PROVIDER: 'console', GOOGLE_VERIFIER: 'mock' });
     expect(run).toThrow(/SMS_PROVIDER/);
     expect(run).toThrow(/GOOGLE_VERIFIER/);
+  });
+
+  it('keeps helper sign-up closed unless turned on', () => {
+    const env = { ...TEST_ENV };
+    delete env.HELPER_SIGNUP_OPEN;
+    expect(loadConfig(env).helperSignupOpen).toBe(false);
+    expect(loadConfig({ ...env, HELPER_SIGNUP_OPEN: 'true' }).helperSignupOpen).toBe(true);
+    expect(() => loadConfig({ ...env, HELPER_SIGNUP_OPEN: 'yes' })).toThrow(/HELPER_SIGNUP_OPEN/);
+  });
+
+  it('reads ALLOWED_ID_TYPES and refuses unknown or empty lists', () => {
+    expect(loadConfig(TEST_ENV).allowedIdTypes).toEqual(['masked_aadhaar', 'voter_id', 'driving_licence']);
+    expect(loadConfig({ ...TEST_ENV, ALLOWED_ID_TYPES: 'voter_id' }).allowedIdTypes).toEqual(['voter_id']);
+    expect(() => loadConfig({ ...TEST_ENV, ALLOWED_ID_TYPES: 'voter_id,passport' })).toThrow(/ALLOWED_ID_TYPES/);
+    expect(() => loadConfig({ ...TEST_ENV, ALLOWED_ID_TYPES: ' ' })).toThrow(/ALLOWED_ID_TYPES/);
+  });
+
+  it('defaults rejected-document retention to 30 days', () => {
+    expect(loadConfig(TEST_ENV).rejectedDocsRetentionDays).toBe(30);
+    expect(() => loadConfig({ ...TEST_ENV, REJECTED_DOCS_RETENTION_DAYS: '0' })).toThrow(/REJECTED_DOCS_RETENTION_DAYS/);
+  });
+
+  it('refuses local storage, console email and console push in production', () => {
+    const run = () => loadConfig({ ...TEST_ENV, NODE_ENV: 'production', PUBLIC_API_URL: 'http://api.example' });
+    for (const name of ['STORAGE_PROVIDER', 'EMAIL_PROVIDER', 'PUSH_PROVIDER', 'PUBLIC_API_URL']) expect(run).toThrow(new RegExp(name));
   });
 
   it('requires Google client IDs for real Google verification', () => {

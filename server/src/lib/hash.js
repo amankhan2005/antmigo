@@ -19,8 +19,11 @@ export function hmacHex(secret, purpose, value) {
  * @param {string | null | undefined} a
  * @param {string | null | undefined} b
  */
+const HEX = /^(?:[0-9a-f]{2})+$/;
+
 export function safeEqualHex(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  // Buffer.from(…, 'hex') silently stops at the first non-hex character, so check the format first.
+  if (typeof a !== 'string' || typeof b !== 'string' || !HEX.test(a) || !HEX.test(b)) return false;
   const left = Buffer.from(a, 'hex');
   const right = Buffer.from(b, 'hex');
   if (left.length !== right.length || left.length === 0) {
