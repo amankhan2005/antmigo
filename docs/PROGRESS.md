@@ -21,7 +21,7 @@ Last updated: 2026-12-13
 
 ## Next
 
-**Phase 2:** helper onboarding API, private file uploads (`StorageProvider`), admin verification queue, activation email (`EmailProvider`). Blocked until the Aadhaar approach is confirmed with a lawyer (see open questions).
+**Phase 2:** helper onboarding API, private file uploads (`StorageProvider`), admin verification queue, activation email (`EmailProvider`). Not blocked on legal: the code collects no real data while `HELPER_SIGNUP_OPEN=false`.
 
 ## Decisions
 
@@ -44,11 +44,14 @@ Last updated: 2026-12-13
 | 2026-12-13 | Admin cookies: `SameSite=Strict`, httpOnly, `Secure` in production. Cookie-authenticated writes also need the header `X-Requested-With: antmigo-admin` (CSRF). |
 | 2026-12-13 | OTPs and refresh tokens are hashed with HMAC-SHA256 using `HASH_SECRET` and compared in constant time (no bcrypt dependency). |
 | 2026-12-13 | Mongoose fields are camelCase (`phoneVerified`, `googleId`); collection names follow the spec (`otp_requests`, `wallet_ledger`, …). |
+| 2026-12-13 | **`HELPER_SIGNUP_OPEN=false` by default.** Helper sign-up stays closed until legal sign-off on ID collection; the owner turns it on. Phase 2 is built and tested with the flag off in config and on in tests. |
+| 2026-12-13 | ID documents are configurable with `ALLOWED_ID_TYPES` (`masked_aadhaar`, `voter_id`, `driving_licence`). Store `idType` and only the last 4 characters of the ID number, never the full number. |
+| 2026-12-13 | Masked Aadhaar upload text: "Upload the masked Aadhaar from myAadhaar (only last 4 digits visible)". No automatic rejection of documents; the admin checks them in the verification queue. |
 | 2026-12-13 | Packages added beyond the guide (approved): jsonwebtoken, google-auth-library, cookie-parser, pino, pino-http, eslint, @eslint/js, globals, mongodb-memory-server. Node's `--env-file` and `--watch` replace dotenv and nodemon. |
 
 ## Notes for later phases
 
-- **Aadhaar (Phase 2):** do not collect the full Aadhaar number and do no OCR. Helpers upload the **masked Aadhaar** downloaded from UIDAI (only the last 4 digits visible). Also accept a **voter ID** or **driving licence** instead. Store only the last 4 digits as text; documents go to private storage behind short-lived signed URLs, and every admin view is logged. *The owner will confirm this approach with a lawyer before Phase 2 starts.*
+- **Aadhaar (Phase 2):** do not collect the full Aadhaar number and do no OCR. Sign-up stays off (`HELPER_SIGNUP_OPEN=false`) until legal sign-off. Helpers upload the **masked Aadhaar** downloaded from UIDAI (only the last 4 digits visible). Also accept a **voter ID** or **driving licence** instead. Store only the last 4 digits as text; documents go to private storage behind short-lived signed URLs, and every admin view is logged. *The owner will confirm this approach with a lawyer before Phase 2 starts.*
 - **Late cancellation (Phase 3 and 7):**
   - Cancelled tasks carry no booking fee.
   - The ₹29 late-cancel fee (cancelling within 1 hour of the scheduled time) is recorded as **customer dues**: an append-only, ledger-style record, never edited.
@@ -61,4 +64,5 @@ Last updated: 2026-12-13
 
 ## Open questions
 
-- Aadhaar approach: awaiting lawyer confirmation (blocks Phase 2).
+- Aadhaar and ID approach: awaiting lawyer confirmation. This gates turning on `HELPER_SIGNUP_OPEN`, not building Phase 2.
+- GitHub remote: waiting for the repo URL.
