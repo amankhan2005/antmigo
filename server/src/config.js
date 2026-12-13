@@ -1,10 +1,19 @@
 // Reads and checks environment variables once at startup. Fails fast with a clear list of problems.
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { ID_TYPE_VALUES } from '@antmigo/shared/constants';
 
 const csv = z
   .string()
   .default('')
   .transform((value) => value.split(',').map((item) => item.trim()).filter(Boolean));
+
+const bool = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((value) => value === 'true');
+
+const DEFAULT_UPLOADS_DIR = fileURLToPath(new URL('../uploads-private', import.meta.url));
 
 const envSchema = z
   .object({
@@ -21,6 +30,24 @@ const envSchema = z
     GOOGLE_VERIFIER: z.enum(['google', 'mock']).default('google'),
     SMS_PROVIDER: z.enum(['console']).default('console'),
     ADMIN_EMAIL: z.email().optional(),
+
+    /** Off until legal sign-off on ID collection. While off, no new helper accounts or applications. */
+    HELPER_SIGNUP_OPEN: bool,
+    ALLOWED_ID_TYPES: z
+      .string()
+      .default(ID_TYPE_VALUES.join(','))
+      .transform((value) => value.split(',').map((item) => item.trim()).filter(Boolean))
+      .pipe(z.array(z.enum(ID_TYPE_VALUES)).min(1, 'allow at least one ID type')),
+    REJECTED_DOCS_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+
+    STORAGE_PROVIDER: z.enum(['local']).default('local'),
+    UPLOADS_DIR: z.string().min(1).default(DEFAULT_UPLOADS_DIR),
+    SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+    PUBLIC_API_URL: z.url().default('http://localhost:4000'),
+
+    EMAIL_PROVIDER: z.enum(['console']).default('console'),
+    EMAIL_FROM: z.string().min(3).default('Antmigo <no-reply@antmigo.in>'),
+    PUSH_PROVIDER: z.enum(['console']).default('console'),
   })
   .superRefine((env, ctx) => {
     const problem = (path, message) => ctx.addIssue({ code: 'custom', path: [path], message });
@@ -28,6 +55,10 @@ const envSchema = z
       if (env.SMS_PROVIDER === 'console') problem('SMS_PROVIDER', 'console SMS is not allowed in production');
       if (env.GOOGLE_VERIFIER === 'mock') problem('GOOGLE_VERIFIER', 'mock Google sign-in is not allowed in production');
       if (env.CORS_ORIGINS.length === 0) problem('CORS_ORIGINS', 'set the admin and website origins');
+      if (env.STORAGE_PROVIDER === 'local') problem('STORAGE_PROVIDER', 'local storage is not allowed in production');
+      if (env.EMAIL_PROVIDER === 'console') problem('EMAIL_PROVIDER', 'console email is not allowed in production');
+      if (env.PUSH_PROVIDER === 'console') problem('PUSH_PROVIDER', 'console push is not allowed in production');
+      if (!env.PUBLIC_API_URL.startsWith('https://')) problem('PUBLIC_API_URL', 'must be https in production');
     }
     if (env.GOOGLE_VERIFIER === 'google' && env.GOOGLE_CLIENT_IDS.length === 0) {
       problem('GOOGLE_CLIENT_IDS', 'required when GOOGLE_VERIFIER=google (or use mock in development)');
@@ -58,5 +89,15 @@ export function loadConfig(env = process.env) {
     googleVerifier: e.GOOGLE_VERIFIER,
     smsProvider: e.SMS_PROVIDER,
     adminEmail: e.ADMIN_EMAIL?.toLowerCase(),
+    helperSignupOpen: e.HELPER_SIGNUP_OPEN,
+    allowedIdTypes: Object.freeze(e.ALLOWED_ID_TYPES),
+    rejectedDocsRetentionDays: e.REJECTED_DOCS_RETENTION_DAYS,
+    storageProvider: e.STORAGE_PROVIDER,
+    uploadsDir: e.UPLOADS_DIR,
+    signedUrlTtlSeconds: e.SIGNED_URL_TTL_SECONDS,
+    publicApiUrl: e.PUBLIC_API_URL.replace(/\/+$/, ''),
+    emailProvider: e.EMAIL_PROVIDER,
+    emailFrom: e.EMAIL_FROM,
+    pushProvider: e.PUSH_PROVIDER,
   });
 }

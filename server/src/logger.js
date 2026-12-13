@@ -30,3 +30,15 @@ export function createLogger({ logLevel }) {
     redact: { paths: REDACT_PATHS, censor: '[redacted]' },
   });
 }
+
+/**
+ * The URL as it may appear in logs: signed file tokens are replaced and query strings dropped,
+ * because both can carry credentials.
+ *
+ * @param {string | undefined} url
+ */
+export function redactUrl(url) {
+  if (!url) return url;
+  const path = url.split(/[?#]/, 1)[0];
+  return path.replace(/^\/files\/[^/]+/, '/files/[redacted]');
+}
