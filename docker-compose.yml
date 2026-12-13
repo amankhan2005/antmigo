@@ -1,11 +1,13 @@
 # Local MongoDB as a single-node replica set (transactions need a replica set).
-# Start with `npm run db:up`. Production uses MongoDB Atlas.
+# Start with `npm run db:up`. Connect from the Mac at 127.0.0.1:27018 with directConnection=true.
+# Production uses MongoDB Atlas.
 services:
   mongo:
     image: mongo:8
     command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
     ports:
-      - "127.0.0.1:27017:27017"
+      # Host port 27018, so it never clashes with a MongoDB installed on the Mac itself.
+      - "127.0.0.1:27018:27017"
     volumes:
       - mongo-data:/data/db
     healthcheck:
