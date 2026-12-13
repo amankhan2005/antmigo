@@ -20,9 +20,17 @@ const modelFor = (role, models = MODELS) => {
  */
 export function createAccountService({ clock }) {
   return {
-    /** After a verified OTP: load the account for this phone, creating it on first login. */
-    async findOrCreateByPhone(role, phone) {
+    /**
+     * After a verified OTP: load the account for this phone, creating it on first login.
+     * With allowCreate false (helper sign-up closed), only existing accounts sign in.
+     */
+    async findOrCreateByPhone(role, phone, { allowCreate = true } = {}) {
       const Model = modelFor(role, APP_MODELS);
+      if (!allowCreate) {
+        const existing = await Model.findOneAndUpdate({ phone }, { $set: { phoneVerified: true } }, { returnDocument: 'after' }).lean();
+        if (!existing) throw forbidden('HELPER_SIGNUP_CLOSED', 'Helper sign-up is not open yet.');
+        return existing;
+      }
       const query = Model.findOneAndUpdate(
         { phone },
         { $set: { phoneVerified: true } },

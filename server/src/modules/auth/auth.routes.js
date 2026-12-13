@@ -40,7 +40,8 @@ export function createAuthRouter({ config, otpService, tokenService, accountServ
     if (google && google.role !== role) throw badRequest('ROLE_MISMATCH', 'Please start Google sign-in again.');
 
     await otpService.verify(phone, code);
-    let account = await accountService.findOrCreateByPhone(role, phone);
+    const allowCreate = role !== ROLES.HELPER || config.helperSignupOpen;
+    let account = await accountService.findOrCreateByPhone(role, phone, { allowCreate });
     if (google) account = await accountService.linkGoogle(role, account, google);
     res.json(await signIn(req, role, account));
   });
