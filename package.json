@@ -1,0 +1,26 @@
+{
+  "name": "antmigo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "server"
+  ],
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "dev:server": "npm run dev -w @antmigo/server",
+    "seed": "npm run seed -w @antmigo/server",
+    "test": "npm test --workspaces --if-present",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "vitest": "^5.1.2"
+  }
+}
