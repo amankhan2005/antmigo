@@ -47,7 +47,9 @@ npm run seed         # admin, 2 verified helpers, 1 pending helper, 2 customers
 npm run dev:server   # API on http://localhost:4000, restarts on file changes
 ```
 
-In development, login OTPs are printed in the server log instead of sent by SMS, and Google sign-in accepts mock tokens shaped `mock:<id>:<email>:<name>`.
+In development, login OTPs, emails and push notifications are printed in the server log instead of being sent, Google sign-in accepts mock tokens shaped `mock:<id>:<email>:<name>`, and uploaded documents are stored in `server/uploads-private/` (git-ignored).
+
+Helper sign-up is off by default (`HELPER_SIGNUP_OPEN=false`). Set it to `true` in `server/.env` to try sign-up locally.
 
 ### 3. Try a login
 
@@ -64,6 +66,7 @@ curl -s localhost:4000/auth/otp/verify -H 'Content-Type: application/json' \
 | --- | --- |
 | `npm run db:up` / `db:down` | Start or stop local MongoDB |
 | `npm run seed` | Load development data (refuses to run in production) |
+| `npm run purge:rejected-docs` | Delete documents of applicants rejected more than `REJECTED_DOCS_RETENTION_DAYS` ago |
 | `npm run dev:server` | Run the API with auto-restart |
 | `npm test` | All tests. Server tests use an in-memory replica set, so they don't need Docker. |
 | `npm run lint` | ESLint |
@@ -82,5 +85,20 @@ curl -s localhost:4000/auth/otp/verify -H 'Content-Type: application/json' \
 | POST /auth/admin/logout | (cookie) + same header | Clears admin cookies |
 | GET /me | Bearer token or admin cookie | Current user |
 | GET /health | | API and database status |
+
+## Helper sign-up and verification API (Phase 2)
+
+| Method and path | Who | What it does |
+| --- | --- | --- |
+| GET /public/config | Anyone | `helperSignupOpen`, `allowedIdTypes`, `rejectedDocsRetentionDays` |
+| GET /helpers/me/application | Helper | Stage (`not_applied`, `under_review`, `verified`, `rejected`), uploaded documents, rejection reason |
+| PUT /helpers/me/documents/:kind | Helper | Multipart upload, field `file` (max 5 MB); `kind` is `selfie`, `id_front` or `id_back`; ID documents also need field `idType` |
+| POST /helpers/apply | Helper | Details, `idType`, `idLast4`, declaration and consent |
+| POST /me/devices | Customer, helper | Register a push token: `token`, `platform: "android"` |
+| GET /admin/helpers?stage=under_review | Admin | Verification queue, oldest first (`page`, `limit`) |
+| GET /admin/helpers/:id | Admin | Full application (no document links) |
+| POST /admin/helpers/:id/documents/:kind/view | Admin | A signed link valid for 5 minutes; logged |
+| POST /admin/helpers/:id/verify | Admin | `{ "decision": "verified" }` or `{ "decision": "rejected", "reason": "..." }` |
+| GET /files/:token | Anyone with a link | The document (local storage only); logged |
 
 Errors always look like `{ "error": { "code": "OTP_INVALID", "message": "...", "details": ... } }`. Apps should switch on `code`; `message` is safe to show to users.

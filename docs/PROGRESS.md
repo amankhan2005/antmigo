@@ -19,9 +19,21 @@ Last updated: 2026-12-13
 - `packages/shared/src/billing.js` with tests for every spec example.
 - Seed script: admin (from `ADMIN_EMAIL`), 2 verified helpers, 1 pending helper, 2 customers.
 
+### Phase 2: helper onboarding, private uploads, verification queue, activation email ✅
+
+- Sign-up is behind `HELPER_SIGNUP_OPEN` (default `false`). While it is off, new helper accounts cannot be created; existing and seeded helpers can still sign in. The owner's local `server/.env` has it on for testing.
+- Helpers upload a selfie and ID (front, optional back), then apply with their details, ID type, the last 4 characters of the ID number, and the declaration and consent (version and time recorded).
+- ID types are configurable with `ALLOWED_ID_TYPES`. The masked Aadhaar accepts images only; voter ID and driving licence also accept PDF. Files are identified by their first bytes, max 5 MB. Nothing is rejected automatically; the admin decides.
+- `StorageProvider` (local in dev): random keys, private folder, never returned to clients. Admins open documents through HMAC-signed links valid for 5 minutes; issuing a link and opening it are both logged in the append-only `document_access_logs`. The request logger replaces the token with `/files/[redacted]` and drops query strings; a test checks it.
+- Admin queue, application detail, approve or reject (with reason). Approval sends the activation email and a push notification; rejection sends the reason. Rejected helpers can re-apply.
+- `requireVerifiedHelper` middleware is ready for the Phase 3 task routes.
+- `npm run purge:rejected-docs` deletes rejected applicants' documents after `REJECTED_DOCS_RETENTION_DAYS` (default 30), keeping anything uploaded after the rejection.
+- `POST /me/devices` and `device_tokens` for push tokens. `EmailProvider` and `PushProvider` with console versions for dev.
+- Seed: the pending helper now has a submitted application with placeholder images.
+
 ## Next
 
-**Phase 2:** helper onboarding API, private file uploads (`StorageProvider`), admin verification queue, activation email (`EmailProvider`). Not blocked on legal: the code collects no real data while `HELPER_SIGNUP_OPEN=false`.
+**Phase 3:** service rates, task model, state machine, task events, OTP and geofence checks, billing on completion.
 
 ## Decisions
 
@@ -47,7 +59,16 @@ Last updated: 2026-12-13
 | 2026-12-13 | **`HELPER_SIGNUP_OPEN=false` by default.** Helper sign-up stays closed until legal sign-off on ID collection; the owner turns it on. Phase 2 is built and tested with the flag off in config and on in tests. |
 | 2026-12-13 | ID documents are configurable with `ALLOWED_ID_TYPES` (`masked_aadhaar`, `voter_id`, `driving_licence`). Store `idType` and only the last 4 characters of the ID number, never the full number. |
 | 2026-12-13 | Masked Aadhaar upload text: "Upload the masked Aadhaar from myAadhaar (only last 4 digits visible)". No automatic rejection of documents; the admin checks them in the verification queue. |
-| 2026-12-13 | Packages added beyond the guide (approved): jsonwebtoken, google-auth-library, cookie-parser, pino, pino-http, eslint, @eslint/js, globals, mongodb-memory-server. Node's `--env-file` and `--watch` replace dotenv and nodemon. |
+| 2026-12-13 | Masked Aadhaar: images only (JPEG/PNG/WebP), because the myAadhaar download is a password-protected PDF. Upload text adds "Upload a screenshot or photo of it." PDFs stay allowed for voter ID and driving licence. |
+| 2026-12-13 | `HELPER_SIGNUP_OPEN=false` also blocks creating new helper accounts at login, so no new phone numbers are collected while sign-up is closed. |
+| 2026-12-13 | Rejected applicants' documents are deleted after `REJECTED_DOCS_RETENTION_DAYS` (default 30). Files uploaded after the rejection (for a new application) are kept. Scheduling the purge comes in Phase 10. |
+| 2026-12-13 | Uploads first, then apply: each file is its own request (`PUT /helpers/me/documents/:kind`), so a weak mobile connection only retries one file. Both sides of an ID must be the same ID type; changing the type drops the other side. |
+| 2026-12-13 | A rejected helper may edit and re-apply; that clears the rejection fields. An application under review is locked. |
+| 2026-12-13 | Helpers see only "uploaded ✓" for their documents, never the files. |
+| 2026-12-13 | The server does not edit images. The helper app will re-save photos before upload (Phase 6), which strips EXIF location data from selfies. |
+| 2026-12-13 | Signed document links are served by the API only with local storage. A cloud provider (encrypted S3, R2 or GCS) will sign its own URLs; the `link_issued` log row stays, and that provider's access logs record the open. To choose before the pilot. |
+| 2026-12-13 | Fixed: hex comparison now refuses non-hex input. `Buffer.from(…, 'hex')` silently stops at the first bad character, so a valid signature with junk appended compared equal. Not a forgery, but now strict. |
+| 2026-12-13 | Packages added beyond the guide (approved): jsonwebtoken, google-auth-library, cookie-parser, pino, pino-http, eslint, @eslint/js, globals, mongodb-memory-server, multer (Phase 2). Node's `--env-file` and `--watch` replace dotenv and nodemon. |
 
 ## Notes for later phases
 
@@ -64,5 +85,9 @@ Last updated: 2026-12-13
 
 ## Open questions
 
-- Aadhaar and ID approach: awaiting lawyer confirmation. This gates turning on `HELPER_SIGNUP_OPEN`, not building Phase 2.
+- **For the lawyer** (gates turning on `HELPER_SIGNUP_OPEN`):
+  - ID approach: masked Aadhaar (images only), voter ID or driving licence; only the last 4 characters of the number are stored.
+  - How long to keep rejected applicants' documents (now 30 days, `REJECTED_DOCS_RETENTION_DAYS`).
+  - The consent text in `packages/shared/src/copy/helperOnboarding.js`.
+  - The helper declaration text (from the spec).
 - GitHub remote: waiting for the repo URL.

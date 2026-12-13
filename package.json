@@ -15,7 +15,8 @@
     "dev:server": "npm run dev -w @antmigo/server",
     "seed": "npm run seed -w @antmigo/server",
     "test": "npm test --workspaces --if-present",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "purge:rejected-docs": "npm run purge:rejected-docs -w @antmigo/server"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
